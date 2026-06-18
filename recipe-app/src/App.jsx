@@ -10,6 +10,11 @@ export default function App() {
   const [selected, setSelected] = useState(null);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favorites, setFavorites] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('favorites') || '[]')); }
+    catch { return new Set(); }
+  });
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('theme');
     return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -19,6 +24,18 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     localStorage.setItem('theme', dark ? 'dark' : 'light');
   }, [dark]);
+
+  useEffect(() => {
+    localStorage.setItem('favorites', JSON.stringify([...favorites]));
+  }, [favorites]);
+
+  const toggleFavorite = (title) => {
+    setFavorites(prev => {
+      const next = new Set(prev);
+      next.has(title) ? next.delete(title) : next.add(title);
+      return next;
+    });
+  };
 
   const fetchRecipes = async () => {
     setLoading(true);
@@ -30,10 +47,12 @@ export default function App() {
 
   useEffect(() => { fetchRecipes(); }, []);
 
-  const filtered = recipes.filter(r =>
-    r.title.toLowerCase().includes(search.toLowerCase()) ||
-    r.ingredients.some(i => i.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filtered = recipes.filter(r => {
+    const matchesSearch = r.title.toLowerCase().includes(search.toLowerCase()) ||
+      r.ingredients.some(i => i.toLowerCase().includes(search.toLowerCase()));
+    const matchesFav = !favoritesOnly || favorites.has(r.title);
+    return matchesSearch && matchesFav;
+  });
 
   return (
     <div className="app">
@@ -51,12 +70,21 @@ export default function App() {
             <button className="btn btn-primary" onClick={() => setShowAdd(true)}>+ Add Recipe</button>
           </div>
         </div>
-        <input
-          className="search"
-          placeholder="Search recipes or ingredients…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+        <div className="search-row">
+          <input
+            className="search"
+            placeholder="Search recipes or ingredients…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+          <button
+            className={`btn btn-fav-filter ${favoritesOnly ? 'active' : ''}`}
+            onClick={() => setFavoritesOnly(f => !f)}
+            title="Show favorites only"
+          >
+            {favoritesOnly ? '★' : '☆'} Favorites
+          </button>
+        </div>
       </header>
 
       <main>
@@ -65,12 +93,19 @@ export default function App() {
         ) : (
           <>
             <p className="count">{filtered.length} recipe{filtered.length !== 1 ? 's' : ''}</p>
-            <RecipeGrid recipes={filtered} onSelect={setSelected} />
+            <RecipeGrid recipes={filtered} favorites={favorites} onSelect={setSelected} onToggleFavorite={toggleFavorite} />
           </>
         )}
       </main>
 
-      {selected && <RecipeModal recipe={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <RecipeModal
+          recipe={selected}
+          isFavorite={favorites.has(selected.title)}
+          onToggleFavorite={() => toggleFavorite(selected.title)}
+          onClose={() => setSelected(null)}
+        />
+      )}
       {showAdd && <AddRecipeModal onClose={() => setShowAdd(false)} onSaved={fetchRecipes} />}
     </div>
   );

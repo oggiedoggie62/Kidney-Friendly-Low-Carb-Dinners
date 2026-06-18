@@ -7,12 +7,12 @@ function initials(title) {
   return title.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
-export default function RecipeGrid({ recipes, onSelect }) {
+export default function RecipeGrid({ recipes, favorites, onSelect, onToggleFavorite }) {
   if (!recipes.length) return <p className="empty">No recipes found.</p>;
   return (
     <div className="grid">
       {recipes.map((r, i) => (
-        <button key={i} className="card" onClick={() => onSelect(r)}>
+        <div key={i} className="card" onClick={() => onSelect(r)}>
           <div className="card-avatar" style={{ background: COLORS[i % COLORS.length] }}>
             {initials(r.title)}
           </div>
@@ -27,7 +27,14 @@ export default function RecipeGrid({ recipes, onSelect }) {
               {r.ingredients.slice(0, 3).join(', ')}{r.ingredients.length > 3 ? '…' : ''}
             </p>
           </div>
-        </button>
+          <button
+            className={`fav-btn ${favorites.has(r.title) ? 'fav-on' : ''}`}
+            onClick={e => { e.stopPropagation(); onToggleFavorite(r.title); }}
+            title={favorites.has(r.title) ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            {favorites.has(r.title) ? '★' : '☆'}
+          </button>
+        </div>
       ))}
     </div>
   );
